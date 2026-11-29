@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-sites/
+.dist-build/
 .forja/
 .astro/
 .env

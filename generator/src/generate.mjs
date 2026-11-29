@@ -261,19 +261,32 @@ export async function construirSitio(slug) {
   const prep = await prepararTrabajo(slug);
   const salida = path.join(RUTAS.salida, slug);
   if (!dentroDe(RUTAS.salida, salida)) throw new ErrorForja('Ruta de salida inválida');
-  await fsp.rm(salida, { recursive: true, force: true });
-  await ejecutar([binAstro(prep.plantilla.dirAbs), 'build'], {
-    cwd: prep.plantilla.dirAbs,
-    env: {
-      ...process.env,
-      FORJA_SITE: prep.rutaJson,
-      FORJA_PUBLIC: prep.publico,
-      FORJA_OUT: salida,
-      FORJA_BASE_PATH: `/${slug}`,
-      FORJA_SITE_URL: urlSitio(slug),
-      ASTRO_TELEMETRY_DISABLED: '1',
-    },
-  });
+
+  // Compilamos primero dentro del directorio de la plantilla (mismo punto de montaje que process.cwd())
+  // para evitar errores EXDEV en fs.rename() de Astro 7 cuando dist-sites es un volumen Docker o segundo disco.
+  const salidaTempLocal = path.join(prep.plantilla.dirAbs, '.dist-build', slug);
+  await fsp.rm(salidaTempLocal, { recursive: true, force: true });
+
+  try {
+    await ejecutar([binAstro(prep.plantilla.dirAbs), 'build'], {
+      cwd: prep.plantilla.dirAbs,
+      env: {
+        ...process.env,
+        FORJA_SITE: prep.rutaJson,
+        FORJA_PUBLIC: prep.publico,
+        FORJA_OUT: salidaTempLocal,
+        FORJA_BASE_PATH: `/${slug}`,
+        FORJA_SITE_URL: urlSitio(slug),
+        ASTRO_TELEMETRY_DISABLED: '1',
+      },
+    });
+    await fsp.rm(salida, { recursive: true, force: true });
+    await fsp.mkdir(path.dirname(salida), { recursive: true });
+    await fsp.cp(salidaTempLocal, salida, { recursive: true });
+  } finally {
+    await fsp.rm(salidaTempLocal, { recursive: true, force: true }).catch(() => {});
+  }
+
   return { slug, salida, segundos: ((Date.now() - t0) / 1000).toFixed(1), url: `/${slug}/`, ...prep };
 }
 

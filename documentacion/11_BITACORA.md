@@ -147,6 +147,15 @@ Registro auditable con fecha y hora (`America/Bogota`, UTC-5) de todas las decis
   - [studio/src/server.mjs](file:///d:/piza77/proyectos/APLICACION__MODULAR/studio/src/server.mjs): `POST /api/audit-to-site` ahora soporta creación o actualización idempotente, aplica *rollback* si falla la validación y ejecuta `construirSitio(slug)` + `reconstruirIndiceGlobal()` en el mismo flujo.
   - [studio/public/app.js](file:///d:/piza77/proyectos/APLICACION__MODULAR/studio/public/app.js): Indicador de progreso en el botón (`⏳ Ensamblando sitio 3D...`) y manejo de errores conectado a `notificar(..., 'err')` con *Toast*.
 
+---
+
+## Sesión 4 — Domingo 29 de Noviembre de 2026 (`2026-11-29`)
+
+### `[2026-11-29 12:21:24 - 12:26:00 -05:00]` · Solución a `EXDEV` en `ssrMoveAssets` de Astro 7 sobre Volúmenes Docker
+- **Diagnóstico:** Al ensamblar `https://asisas.com.co` en Portainer, Astro 7 lanzó error en `static-build.js:365 (Object.rename)` porque `fs.promises.rename()` en Linux no puede mover archivos entre el sistema de archivos del contenedor (`/app/templates/restaurante/.astro`) y un volumen Docker montado (`/app/dist-sites`).
+- **Solución aplicada:** En `construirSitio()` de [generator/src/generate.mjs](file:///d:/piza77/proyectos/APLICACION__MODULAR/generator/src/generate.mjs), Astro ahora compila dentro del mismo sistema de archivos (`templates/<id>/.dist-build/<slug>`) y luego copia el resultado terminado hacia `dist-sites/<slug>` con `fsp.cp()`, funcionando entre cualquier volumen Docker o disco físico sin interrupción del sitio publicado.
+
+
 
 
 
