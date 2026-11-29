@@ -521,6 +521,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     try {
       poblarFaltantes(path.join(dirSeed, 'sites'), RUTAS.sitios);
       poblarFaltantes(path.join(dirSeed, 'dist-sites'), RUTAS.salida);
+      reconstruirIndiceGlobal().catch(() => {});
     } catch (err) {
       console.warn('[forja-studio] Aviso al sincronizar semillas:', err.message);
     }

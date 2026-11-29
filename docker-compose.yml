@@ -8,13 +8,11 @@ services:
     build:
       context: ${FORJA_BUILD_CONTEXT:-.}
       target: runtime
-      args:
-        DOMINIO_BASE: ${DOMINIO_BASE:-homelab.lan}
-        ESQUEMA_URL: ${ESQUEMA_URL:-http}
-        WEB_PORT: ${WEB_PORT:-19085}
-        MOSTRAR_INDICE: ${MOSTRAR_INDICE:-true}
     container_name: forja-web
     restart: unless-stopped
+    depends_on:
+      studio:
+        condition: service_started
     ports:
       - "${WEB_PORT:-19085}:8080"
     volumes:
