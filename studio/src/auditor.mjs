@@ -169,6 +169,8 @@ function limpiarTextoHtml(s) {
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&quot;/gi, '"')
@@ -318,6 +320,78 @@ export function analizarDomYCabeceras(descarga) {
     ),
   ].slice(0, 8);
 
+  // --- Context-Grounded DOM Extraction (Anclaje en contenido real único del sitio) ---
+  const parrafosReales = [
+    ...new Set(
+      [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+        .map((m) => limpiarTextoHtml(m[1]))
+        .filter(
+          (p) =>
+            p.length >= 45 &&
+            p.length <= 360 &&
+            !/cookies?|privacidad|todos los derechos|copyright|©|powered by|wordpress/i.test(p),
+        ),
+    ),
+  ].slice(0, 12);
+
+  // Empareja cada H2/H3/H4 con el primer párrafo descriptivo que le sigue en el HTML
+  const paresServicios = [];
+  const vistosTit = new Set();
+  const reBloque = /<(h[2-4])\b[^>]*>([\s\S]*?)<\/\1>(?:(?!<h[1-4]\b)[\s\S]){0,900}?<p\b[^>]*>([\s\S]*?)<\/p>/gi;
+  for (const m of html.matchAll(reBloque)) {
+    const tit = limpiarTextoHtml(m[2]).slice(0, 80);
+    const desc = limpiarTextoHtml(m[3]).slice(0, 235);
+    const clave = tit.toLowerCase();
+    if (
+      tit.length >= 4 &&
+      desc.length >= 25 &&
+      !vistosTit.has(clave) &&
+      !/^inicio$|^contacto$|^cont[aá]ctenos|^men[uú]$|^sedes?\b|^nuestra historia\b|^qui[eé]nes somos\b|cookies|derechos reservados/i.test(tit)
+    ) {
+      vistosTit.add(clave);
+      paresServicios.push({ nombre: tit, descripcion: desc });
+    }
+    if (paresServicios.length >= 8) break;
+  }
+
+  // Extracción de redes sociales oficiales en HTTPS
+  const redesSociales = {};
+  for (const e of enlaces) {
+    if (!e.href.startsWith('https://')) continue;
+    if (!redesSociales.instagram && /instagram\.com\/[a-z0-9._-]+/i.test(e.href)) redesSociales.instagram = e.href.slice(0, 280);
+    if (!redesSociales.facebook && /facebook\.com\/[a-z0-9._-]+/i.test(e.href)) redesSociales.facebook = e.href.slice(0, 280);
+    if (!redesSociales.tiktok && /tiktok\.com\/@[a-z0-9._-]+/i.test(e.href)) redesSociales.tiktok = e.href.slice(0, 280);
+  }
+
+  // Respaldo: teléfonos, correos y ciudades en el texto plano visible cuando faltan tel:/mailto:
+  const textoVisible = limpiarTextoHtml(html).slice(0, 25000);
+  const telsTexto = [...textoVisible.matchAll(/(?:\+?57[\s-]?)?(?:\(?60[1-8]\)?[\s-]?\d{3}[\s-]?\d{4}|3\d{2}[\s-]?\d{3}[\s-]?\d{4})/g)]
+    .map((m) => m[0].trim())
+    .slice(0, 3);
+  const mailsTexto = [...textoVisible.matchAll(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,10}/g)]
+    .map((m) => m[0].toLowerCase())
+    .filter((em) => !/\.(png|jpg|webp|svg|js|css)$/i.test(em) && !/sentry|wix|example|wordpress/i.test(em))
+    .slice(0, 3);
+
+  const catalogoCiudades = [
+    'Bogotá', 'Medellín', 'Cali', 'Barranquilla', 'Cartagena', 'Bucaramanga',
+    'Ibagué', 'Villavicencio', 'Pereira', 'Manizales', 'Cúcuta', 'Santa Marta', 'Neiva', 'Pasto', 'Tunja',
+  ];
+  const ciudadesDetectadas = catalogoCiudades.filter((c) => new RegExp(`\\b${c}\\b`, 'i').test(textoVisible));
+
+  // Extracción de cifras reales mencionadas en la página (ej. "+20 años", "500 clientes", "24/7")
+  const cifrasReales = [];
+  for (const m of textoVisible.matchAll(/(\+?\d{1,4}\s*(?:%|años|clientes|proyectos|empresas|sedes|ciudades|países|horas)|24\/7|ISO\s?\d{4,5})/gi)) {
+    const raw = m[1].trim();
+    const partes = raw.split(/\s+/);
+    if (partes.length >= 2) {
+      cifrasReales.push({ valor: partes[0].slice(0, 12), etiqueta: partes.slice(1).join(' ').slice(0, 40) });
+    } else {
+      cifrasReales.push({ valor: raw.slice(0, 12), etiqueta: 'respaldo verificado' });
+    }
+    if (cifrasReales.length >= 3) break;
+  }
+
   return {
     urlAuditada: urlFinal.href,
     dominio: urlFinal.hostname,
@@ -375,11 +449,18 @@ export function analizarDomYCabeceras(descarga) {
     cro: {
       tieneWhatsapp,
       enlaceWhatsapp,
-      telefonos: [...new Set(enlacesTel)].slice(0, 4),
-      correos: [...new Set(enlacesMail)].slice(0, 4),
+      telefonos: [...new Set([...enlacesTel, ...telsTexto])].slice(0, 4),
+      correos: [...new Set([...enlacesMail, ...mailsTexto])].slice(0, 4),
       formularios,
       ctasDetectados,
       analiticaDetectada,
+    },
+    contextoReal: {
+      parrafosReales,
+      paresServicios,
+      redesSociales,
+      ciudadesDetectadas,
+      cifrasReales,
     },
   };
 }
@@ -685,94 +766,260 @@ async function enriquecerCompetenciaConIA(tecnico, contextoExtra) {
   }
 }
 
-function construirEstrategiaDeterminista(t, ia) {
-  const textoCompleto = `${t.seo.titulo} ${t.seo.metaDescription} ${t.seo.h1Textos.join(' ')} ${t.seo.h2Textos.join(' ')}`.toLowerCase();
-  const esAuditoriaContable = /audit|revisor|contab|niif|tribut|impuest|financ|aseguramiento/.test(textoCompleto);
+const PERFILES_INDUSTRIA = [
+  {
+    id: 'gastronomia',
+    nombre: 'Gastronomía, Restaurantes, Cafés y Experiencias Culinarias',
+    re: /\b(restaurante|asadero|parrilla|menu|carta|platos|almuerzo|cena|ceviche|mariscos|hamburgues|pizza|panader|pasteler|cafeter|domicilios|cocina)\b/i,
+    plantilla: 'restaurante',
+    tema: 'brasa',
+    hero: 'inmersivo-3d',
+    tarjetas: 'cristal-3d',
+    forma3d: 'organica',
+    categoriaCorta: 'Gastronomía · Experiencia',
+    rivales: {
+      directos: 'Restaurantes y propuestas gastronómicas de la misma zona con ficha activa en Google Maps y TripAdvisor.',
+      indirectos: 'Agregadores de domicilios (Rappi, Didi Food) que cobran comisiones del 18 % al 30 % por pedido.',
+      legacy: 'Cadenas tradicionales y franquicias con alto presupuesto pautado en centros comerciales.',
+      disruptores: 'Cocinas ocultas y marcas gastronómicas virales en Reels/TikTok con reservas/pedidos directos sin intermediarios.',
+    },
+    pasos: [],
+  },
+  {
+    id: 'ingenieria-ti',
+    nombre: 'Ingeniería, Tecnología, Software, Seguridad y Soluciones Técnicas B2B',
+    re: /\b(software|tecnolog[ií]a|sistemas|ciberseguridad|nube|cloud|automatizaci[oó]n|redes|telecomunicaciones|electr[oó]nica|soporte t[eé]cnico|desarrollo web|servidor|erp|crm|datacenter)\b/gi,
+    plantilla: 'corporativo',
+    tema: 'cobalto',
+    hero: 'split-ejecutivo',
+    tarjetas: 'bento-borde',
+    forma3d: 'red-nodos',
+    categoriaCorta: 'Ingeniería · Tecnología · Soluciones B2B',
+    rivales: {
+      directos: 'Integradores tecnológicos, casas de software e ingenierías colombianas enfocadas en el segmento corporativo.',
+      indirectos: 'Equipos internos de TI del cliente o herramientas SaaS genéricas autogestionadas.',
+      legacy: 'Multinacionales de consultoría tecnológica y telcos tradicionales con ciclos de respuesta lentos.',
+      disruptores: 'Firmas ágiles especializadas con demostraciones técnicas inmediatas, SLA transparente y arquitectura moderna.',
+    },
+    pasos: [
+      { titulo: 'Levantamiento y diagnóstico', descripcion: 'Evaluamos tu operación actual, requerimientos técnicos y puntos críticos.' },
+      { titulo: 'Arquitectura y propuesta', descripcion: 'Definimos alcance técnico, tiempos de entrega e indicadores medibles.' },
+      { titulo: 'Implementación controlada', descripcion: 'Ejecución por hitos sin detener la operación de tu organización.' },
+      { titulo: 'Soporte y evolución', descripcion: 'Acompañamiento técnico continuo, mantenimiento preventivo y mejora continua.' },
+    ],
+  },
+  {
+    id: 'legal-contable',
+    nombre: 'Auditoría, Revisoría Fiscal, Contabilidad, Derecho y Consultoría Corporativa',
+    re: /\b(audit|revisor[ií]a|contab|niif|tribut|impuest|dian|jur[ií]dic|abogad|derecho|societar|legal|financier|aseguramiento|consultor[ií]a)\b/i,
+    plantilla: 'corporativo',
+    tema: 'ejecutivo',
+    hero: 'split-ejecutivo',
+    tarjetas: 'minimal-elevado',
+    forma3d: 'ondas',
+    categoriaCorta: 'Auditoría · Consultoría · Respaldo Legal',
+    rivales: {
+      directos: 'Firmas nacionales de revisoría fiscal, outsourcing contable y consultoría jurídica empresarial.',
+      indirectos: 'Asesores independientes y plataformas contables con asesoría estándar.',
+      legacy: 'Big Four (Deloitte, PwC, EY, KPMG) y firmas internacionales de tarifas corporativas altas.',
+      disruptores: 'Boutiques B2B digitalizadas con diagnósticos rápidos, alertas normativas y atención directa de socios.',
+    },
+    pasos: [
+      { titulo: 'Diagnóstico normativo inicial', descripcion: 'Revisión confidencial de obligaciones societarias, fiscales o financieras.' },
+      { titulo: 'Plan de trabajo a medida', descripcion: 'Estructuración del equipo especialista, alcance y cronograma anual.' },
+      { titulo: 'Ejecución y dictámenes', descripcion: 'Mesas periódicas, informes ejecutivos claros y prevención de contingencias.' },
+      { titulo: 'Respaldo permanente', descripcion: 'Acompañamiento directo ante juntas directivas y entes de control.' },
+    ],
+  },
+  {
+    id: 'salud-sst',
+    nombre: 'Salud, Clínicas, IPS, Odontología, SST y Bienestar Especializado',
+    re: /\b(salud|ips|cl[ií]nica|m[eé]dic|odontolog|laboratorio|pacient|citas|sst|ocupacional|terapia|psicolog|especialistas en salud|rehabilit)\b/i,
+    plantilla: 'corporativo',
+    tema: 'oceano',
+    hero: 'split-ejecutivo',
+    tarjetas: 'minimal-elevado',
+    forma3d: 'burbujas',
+    categoriaCorta: 'Salud · Atención Especializada',
+    rivales: {
+      directos: 'IPS, clínicas especializadas y centros de salud ocupacional/odontológica en la misma ciudad.',
+      indirectos: 'Directorios médicos de terceros (Doctoralia) y redes cerradas de pólizas/EPS.',
+      legacy: 'Grandes centros hospitalarios con procesos de agendamiento telefónico congestionados.',
+      disruptores: 'Clínicas modernas con agendamiento en 1 clic por WhatsApp, preparación previa clara y carga móvil instantánea.',
+    },
+    pasos: [
+      { titulo: 'Agendamiento ágil', descripcion: 'Reserva tu valoración o convenio empresarial sin filas ni esperas telefónicas.' },
+      { titulo: 'Valoración integral', descripcion: 'Atención por profesionales habilitados con protocolos clínicos seguros.' },
+      { titulo: 'Plan de manejo claro', descripcion: 'Entrega oportuna de resultados, certificados o tratamiento personalizado.' },
+    ],
+  },
+  {
+    id: 'industrial-comercio',
+    nombre: 'Industria, Construcción, Ferretería, Logística, Suministros y Automotriz',
+    re: /\b(industrial|construcci[oó]n|ferreter|herramient|maquinaria|log[ií]stica|transporte|carga|suministros|repuestos|automotriz|acero|obra|mantenimiento)\b/i,
+    plantilla: 'corporativo',
+    tema: 'brasa',
+    hero: 'inmersivo-3d',
+    tarjetas: 'bento-borde',
+    forma3d: 'organica',
+    categoriaCorta: 'Sector Industrial · Suministros y Operación',
+    rivales: {
+      directos: 'Distribuidores mayoristas, contratistas y proveedores industriales de la región.',
+      indirectos: 'Grandes superficies de construcción y marketplaces generalistas (Mercado Libre Industrial).',
+      legacy: 'Importadores tradicionales con catálogos en PDF pesados difíciles de abrir en obra desde el celular.',
+      disruptores: 'Proveedores B2B con catálogo web ligero, ficha técnica rápida y cotización inmediata por WhatsApp.',
+    },
+    pasos: [
+      { titulo: 'Solicitud de requerimiento', descripcion: 'Envíanos tu listado de ítems, especificaciones técnicas o alcance de obra.' },
+      { titulo: 'Cotización ágil', descripcion: 'Validamos disponibilidad, tiempos de despacho y condiciones comerciales.' },
+      { titulo: 'Entrega y cumplimiento', descripcion: 'Despacho coordinado en planta u obra con respaldo postventa.' },
+    ],
+  },
+  {
+    id: 'eco-estetica',
+    nombre: 'Consultoría Ambiental, Sostenibilidad, Agro, Arquitectura y Bienestar',
+    re: /\b(ambiental|ambientales|sostenible|sostenibilidad|territorial|ecosistema|forestal|h[ií]dric|solar|agro|agr[ií]cola|arquitect|paisajismo|spa|belleza|est[eé]tica|natural|org[aá]nic)\b/gi,
+    plantilla: 'corporativo',
+    tema: 'bosque',
+    hero: 'editorial-centrado',
+    tarjetas: 'cristal-3d',
+    forma3d: 'hojas',
+    categoriaCorta: 'Diseño · Sostenibilidad · Bienestar',
+    rivales: {
+      directos: 'Estudios y marcas especializadas locales que compiten por portafolio visual y reputación.',
+      indirectos: 'Cuentas de Instagram sin sitio web propio ni posicionamiento en Google.',
+      legacy: 'Firmas tradicionales con portafolios estáticos desactualizados.',
+      disruptores: 'Estudios con presencia web editorial inmersiva, rápida y enfocada en conversión directa.',
+    },
+    pasos: [
+      { titulo: 'Conversación inicial', descripcion: 'Escuchamos tus objetivos, espacio o necesidades específicas.' },
+      { titulo: 'Propuesta conceptual', descripcion: 'Presentamos alcance, materiales/tratamientos y presupuesto transparente.' },
+      { titulo: 'Ejecución cuidada', descripcion: 'Desarrollo con atención al detalle y acompañamiento personalizado.' },
+    ],
+  },
+];
 
-  const porDefecto = esAuditoriaContable
-    ? {
-        sectorInferido: 'Auditoría, Revisoría Fiscal y Consultoría Contable/Tributaria (B2B Colombia)',
-        propuestaValorActual:
-          'Firma colombiana enfocada en servicios de revisoría fiscal, auditoría financiera/interna, consultoría NIIF y asesoría tributaria empresarial.',
-        brechasKeywords: [
-          'revisoría fiscal en Bogotá precios / cotización empresas',
-          'auditoría externa NIIF para PYMES y S.A.S. en Colombia',
-          'consultoría tributaria DIAN y planeación fiscal corporativa',
-          'auditoría de control interno y cumplimiento normativo Bogotá',
-        ],
-        rivalesCategorias: {
-          directos: 'Firmas medianas nacionales de revisoría fiscal y outsourcing contable en Bogotá/Medellín.',
-          indirectos: 'Contadores independientes y software contable en la nube con asesoría incluida (Siigo, Alegra, World Office).',
-          legacy: 'Big Four (Deloitte, PwC, EY, KPMG) y redes internacionales (BDO, Grant Thornton, Baker Tilly) con tarifas altas.',
-          disruptores: 'Boutiques digitales B2B con cotizadores interactivos, diagnósticos tributarios express y atención inmediata por WhatsApp.',
-        },
-        dafo: {
-          fortalezas: [
-            `Dominio corporativo propio .com.co (${t.dominio}) con presencia institucional establecida.`,
-            `Oferta especializada en servicios de alta recurrencia legal obligatoria en Colombia (Revisoría Fiscal, Auditoría, Tributaria).`,
-          ],
-          debilidades: [
-            `Arquitectura tecnológica basada en ${t.cms} con ${t.wpo.scriptsTotales} scripts y TTFB de ${t.wpo.ttfbMs} ms que penaliza la experiencia móvil.`,
-            t.seo.metaDescription
-              ? 'Jerarquía de aterrizaje generalista sin páginas de conversión dedicadas por servicio/industria.'
-              : 'Ausencia o debilidad en metadatos On-Page clave para captar búsquedas de alta intención comercial.',
-          ],
-          oportunidades: [
-            'Capturar empresas S.A.S. y medianas que buscan rigor técnico cercano sin pagar tarifas de Big Four.',
-            'Incorporar calculadora/diagnóstico rápido de obligatoriedad de Revisoría Fiscal (topes de activos/ingresos en UVT/SMMLV) como imán de leads (CRO).',
-          ],
-          amenazas: [
-            'Competidores B2B que ya posicionan artículos de calendario tributario DIAN y captan el tráfico orgánico informativo y transaccional.',
-            'Pérdida de prospectos ejecutivos que consultan desde el celular y abandonan si la carga supera los 3 segundos.',
-          ],
-        },
-        whitespaceMercado:
-          'Posicionarse como la firma de auditoría ágil y moderna en Colombia: web ultrarrápida (< 1s en Astro), diagnóstico interactivo de topes de Revisoría Fiscal en 30 segundos y agendamiento directo con socio auditor vía WhatsApp/Calendario.',
-        embudoFricciones: [
-          'El visitante ejecutivo llega a una portada institucional extensa sin un diferenciador cuantificable en el primer pantallazo (años de experiencia, sectores auditados, tiempos de respuesta).',
-          'Los formularios tradicionales de contacto B2B generan alta fricción frente a un botón de diagnóstico rápido o contacto directo preclasificado.',
-          'Falta prueba social estructurada verificable (casos de éxito por industria, certificaciones, logos o indicadores de cumplimiento).',
-        ],
-      }
-    : {
-        sectorInferido: 'Servicios / Comercio Empresarial en Colombia',
-        propuestaValorActual: t.seo.metaDescription || t.seo.titulo || `Presencia digital de ${t.dominio}.`,
-        brechasKeywords: [
-          `${t.seo.h1Textos[0] || t.dominio} en Bogotá`,
-          `cotización y precios de ${t.seo.h2Textos[0] || 'servicios principales'}`,
-          `mejor empresa de ${t.seo.h2Textos[1] || 'soluciones'} en Colombia`,
-          `atención inmediata y asesoría especializada`,
-        ],
-        rivalesCategorias: {
-          directos: 'Empresas locales del mismo nicho con posicionamiento en Google Maps y búsqueda orgánica.',
-          indirectos: 'Directorios comerciales, marketplaces y perfiles activos en Instagram/LinkedIn.',
-          legacy: 'Líderes tradicionales del sector con alta autoridad de dominio histórica.',
-          disruptores: 'Competidores digitales con sitios rápidos mobile-first y atención automatizada en WhatsApp.',
-        },
-        dafo: {
-          fortalezas: [`Dominio propio activo (${t.dominio}) sobre HTTPS (${t.esHttps ? 'Sí' : 'No'}).`],
-          debilidades: [`Stack actual (${t.cms}) con ${t.wpo.scriptsTotales} scripts y margen claro de mejora en WPO/SEO On-Page.`],
-          oportunidades: ['Migrar a experiencia instantánea en Forja Modular con embudo directo a WhatsApp y Schema.org completo.'],
-          amenazas: ['Incremento del costo por clic (CPC) y pérdida de visibilidad orgánica frente a sitios técnicamente optimizados.'],
-        },
-        whitespaceMercado:
-          'Diferenciación mediante velocidad extrema en móviles, claridad de precios/alcance y contacto sin fricción en menos de 2 clics.',
-        embudoFricciones: [
-          'Propuesta de valor poco específica en el primer pantallazo móvil (Above the Fold).',
-          'Ausencia de llamados a la acción contextuales al final de cada bloque de servicio.',
-          'Falta de elementos de prueba social cuantificables cerca del punto de contacto.',
-        ],
-      };
+function detectarPerfilIndustria(t, recomendacionQdrant) {
+  const corpusPrioritario = [
+    t.dominio,
+    t.seo.titulo,
+    t.seo.metaDescription,
+    ...t.seo.h1Textos,
+    ...t.seo.h2Textos,
+    ...(t.seo.h3h4Textos || []),
+  ].join(' ');
+  const corpusSecundario = (t.contextoReal?.parrafosReales || []).slice(0, 5).join(' ');
+
+  // Conteo ponderado de coincidencias semánticas (títulos/encabezados valen x3 sobre párrafos)
+  let mejorPerfil = null;
+  let mejorPuntaje = 0;
+  for (const perfil of PERFILES_INDUSTRIA) {
+    const flags = perfil.re.flags.includes('g') ? perfil.re.flags : `${perfil.re.flags}g`;
+    const reGlobal = new RegExp(perfil.re.source, flags);
+    const hitsTitulo = (corpusPrioritario.match(reGlobal) || []).length * 3;
+    const hitsCuerpo = (corpusSecundario.match(reGlobal) || []).length;
+    const total = hitsTitulo + hitsCuerpo;
+    if (total > mejorPuntaje) {
+      mejorPuntaje = total;
+      mejorPerfil = perfil;
+    }
+  }
+  if (mejorPerfil && mejorPuntaje >= 2) return mejorPerfil;
+
+  // Si ninguna expresión regular dominó, usamos la decisión del Semantic Router de Qdrant
+  const topQ = recomendacionQdrant?.recomendaciones?.[0];
+  return {
+    id: 'corporativo-general',
+    nombre: topQ?.nombre || 'Servicios Empresariales y Comerciales en Colombia',
+    plantilla: topQ?.plantillaSugerida || 'corporativo',
+    tema: topQ?.temaSugerido || 'ejecutivo',
+    hero: topQ?.varianteHero || 'split-ejecutivo',
+    tarjetas: topQ?.varianteTarjetas || 'bento-borde',
+    forma3d: topQ?.escena3dSugerida || 'ondas',
+    categoriaCorta: 'Soluciones Empresariales',
+    rivales: PERFILES_INDUSTRIA[1].rivales,
+    pasos: PERFILES_INDUSTRIA[1].pasos,
+  };
+}
+
+function construirEstrategiaDeterminista(t, ia, recomendacionQdrant) {
+  const perfil = detectarPerfilIndustria(t, recomendacionQdrant);
+  const ctx = t.contextoReal || {};
+  const ciudadBase = ctx.ciudadesDetectadas?.[0] || 'Bogotá';
+  const ciudadesTexto = ctx.ciudadesDetectadas?.length ? ctx.ciudadesDetectadas.join(', ') : 'Bogotá y Colombia';
+  const nombresServicios = [
+    ...(ctx.paresServicios || []).map((p) => p.nombre),
+    ...t.seo.h2Textos,
+    ...(t.seo.h3h4Textos || []),
+  ]
+    .filter((s) => s.length > 3 && !/^sede\b|^inicio\b|^contacto\b/i.test(s))
+    .slice(0, 4);
+
+  const s1 = (nombresServicios[0] || perfil.categoriaCorta).toLowerCase();
+  const s2 = (nombresServicios[1] || 'asesoría especializada').toLowerCase();
+  const s3 = (nombresServicios[2] || 'cotización empresarial').toLowerCase();
+
+  const propuestaExtraida =
+    t.seo.metaDescription ||
+    ctx.parrafosReales?.[0] ||
+    t.seo.h1Textos?.[0] ||
+    `Oferta comercial de ${t.dominio} enfocada en ${perfil.nombre.toLowerCase()}.`;
+
+  const porDefecto = {
+    arquetipoId: perfil.id,
+    sectorInferido: perfil.nombre,
+    propuestaValorActual: propuestaExtraida,
+    brechasKeywords: [
+      `${s1} en ${ciudadBase} — cotización y alcance`,
+      `empresa de ${s2} en ${ciudadesTexto}`,
+      `${s3} para empresas en Colombia`,
+      `${t.dominio.split('.')[0]} servicios y contacto directo`,
+    ],
+    rivalesCategorias: perfil.rivales,
+    dafo: {
+      fortalezas: [
+        `Dominio propio activo (${t.dominio}) con cobertura en ${ciudadesTexto}.`,
+        nombresServicios.length
+          ? `Portafolio identificable en el sitio (${nombresServicios.slice(0, 3).join(', ')}).`
+          : `Presencia institucional establecida en el sector de ${perfil.categoriaCorta}.`,
+      ],
+      debilidades: [
+        `Arquitectura actual en ${t.cms} (${t.wpo.pesoHtmlKb} KB HTML, ${t.wpo.scriptsTotales} scripts, TTFB ${t.wpo.ttfbMs} ms).`,
+        `${t.seo.conteoEncabezados.h1 === 0 ? 'Sin encabezado H1 principal' : `${t.seo.conteoEncabezados.h1} H1 detectado(s)`}, ${t.seo.longitudMetaDescription === 0 ? 'sin meta description' : 'meta description mejorable'} y ${t.wpo.imagenesSinAlt} imágenes sin atributo alt.`,
+      ],
+      oportunidades: [
+        `Migrar a la plantilla "${perfil.plantilla}" (tema ${perfil.tema}, escena 3D ${perfil.forma3d}) para cargar en < 1s en redes móviles.`,
+        `Captar búsquedas de alta intención sobre "${s1}" con datos estructurados Schema.org + FAQPage y conversión directa a WhatsApp.`,
+      ],
+      amenazas: [
+        'Competidores del mismo sector que ya resuelven dudas de alcance y cotización en menos de 2 clics desde el celular.',
+        'Pérdida de posicionamiento orgánico frente a sitios ligeros que cumplen Core Web Vitals en móvil.',
+      ],
+    },
+    whitespaceMercado: `Diferenciar a ${t.dominio} en ${ciudadesTexto} combinando velocidad sub-segundo, presentación clara de "${nombresServicios[0] || perfil.categoriaCorta}" y atención consultiva inmediata sin formularios lentos.`,
+    embudoFricciones: [
+      t.seo.conteoEncabezados.h1 === 0
+        ? 'Ausencia de H1 claro en el primer pantallazo: el visitante tarda en confirmar qué hace exactamente la empresa y dónde opera.'
+        : `El titular actual ("${t.seo.h1Textos[0]}") puede reforzarse con el beneficio concreto y ciudad (${ciudadBase}).`,
+      t.cro.tieneWhatsapp
+        ? 'Aunque existe enlace a WhatsApp, cada tarjeta de servicio debería abrir un mensaje contextual específico para acelerar el cierre.'
+        : 'No hay botón directo a WhatsApp ni llamadas rápidas por servicio, obligando al prospecto móvil a llenar formularios o copiar datos manualmente.',
+      `Carga de ${t.wpo.scriptsTotales} scripts y ${t.wpo.hojasCss} hojas CSS que retrasa la lectura del portafolio en conexiones móviles.`,
+    ],
+  };
 
   return {
-    origenEstrategia: ia ? 'deepseek_harness' : 'motor_consultor_forja',
+    origenEstrategia: ia ? 'deepseek_harness' : 'semantic_router_contextual',
     ...porDefecto,
     ...(ia || {}),
   };
 }
 
-/** Construye un manifiesto válido de Forja Modular pre-poblado con los datos reales extraídos de la URL auditada. */
+/** Construye un manifiesto único y contextualizado en Forja Modular a partir del DOM real de la URL auditada. */
 function construirBorradorForja(t, recomendacionQdrant) {
+  const perfil = detectarPerfilIndustria(t, recomendacionQdrant);
+  const ctx = t.contextoReal || {};
+
   const slugLimpio = t.dominio
     .replace(/^www\./i, '')
     .split('.')[0]
@@ -784,92 +1031,181 @@ function construirBorradorForja(t, recomendacionQdrant) {
   const slugBase = slugLimpio.length >= 2 ? slugLimpio : 'sitio-auditado';
 
   const parteTitulo = t.seo.titulo
-    .replace(/^inicio\s*[-|–—:]\s*/i, '')
+    .replace(/^(inicio|home|bienvenidos?)\s*[-|–—:]\s*/i, '')
     .split(/[|\-–—]/)[0]
     .trim();
   const nombreLimpio = (parteTitulo || t.dominio).trim().slice(0, 80);
 
-  const temaCandidato = recomendacionQdrant?.recomendaciones?.[0]?.temaSugerido || 'ejecutivo';
-  const temasValidos = new Set(['brasa', 'oceano', 'bosque', 'ejecutivo']);
-  const temaElegido = temasValidos.has(temaCandidato) ? temaCandidato : 'ejecutivo';
+  const topQ = recomendacionQdrant?.recomendaciones?.[0];
+  const plantillasValidas = new Set(['corporativo', 'restaurante']);
+  const temasValidos = new Set(['cobalto', 'ejecutivo', 'oceano', 'bosque', 'brasa']);
+
+  const plantillaElegida = plantillasValidas.has(perfil.plantilla)
+    ? perfil.plantilla
+    : plantillasValidas.has(topQ?.plantillaSugerida)
+      ? topQ.plantillaSugerida
+      : 'corporativo';
+
+  const temaElegido = temasValidos.has(perfil.tema)
+    ? perfil.tema
+    : temasValidos.has(topQ?.temaSugerido)
+      ? topQ.temaSugerido
+      : 'ejecutivo';
 
   const waDigitos = (t.cro.enlaceWhatsapp.match(/(\d{10,15})/) || [])[1] || undefined;
   const telDecodificado = decodeURIComponent(t.cro.telefonos[0] || '').trim();
   const telValido = /^\+?[0-9 ()-]{7,20}$/.test(telDecodificado) ? telDecodificado : undefined;
   const mailDecodificado = decodeURIComponent(t.cro.correos[0] || '').trim();
-  const mailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailDecodificado) && mailDecodificado.length <= 120
-    ? mailDecodificado
-    : undefined;
-  const candidatosServicios = [...t.seo.h2Textos, ...(t.seo.h3h4Textos || [])].filter(
-    (s) => s.length > 3 && !/^sede\b|^inicio\b|^contacto\b/i.test(s),
-  );
-  const serviciosExtraidos = (
-    candidatosServicios.length
-      ? candidatosServicios
-      : ['Servicio Principal', 'Consultoría Especializada', 'Acompañamiento Integral']
-  )
-    .slice(0, 6)
-    .map((s) => ({
-      nombre: s.slice(0, 80),
-      descripcion: `Servicio profesional optimizado con atención directa y respaldo especializado.`,
-      precio: 0,
-      destacado: false,
-    }));
-  if (serviciosExtraidos[0]) serviciosExtraidos[0].destacado = true;
+  const mailValido =
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailDecodificado) && mailDecodificado.length <= 120
+      ? mailDecodificado
+      : undefined;
+
+  const ciudadPrincipal = ctx.ciudadesDetectadas?.[0] ? `${ctx.ciudadesDetectadas[0]}, Colombia` : 'Bogotá D.C.';
+
+  // 1. Servicios anclados en el contenido real del DOM (pares H2/H3/H4 + párrafo real adyacente)
+  let itemsReales = (ctx.paresServicios || []).slice(0, 6).map((p, idx) => ({
+    nombre: p.nombre.slice(0, 80),
+    descripcion: p.descripcion.slice(0, 240),
+    precio: 0,
+    destacado: idx === 0,
+  }));
+
+  if (!itemsReales.length) {
+    const titulosSueltos = [...t.seo.h2Textos, ...(t.seo.h3h4Textos || [])].filter(
+      (s) => s.length > 3 && !/^sede\b|^inicio\b|^contacto\b/i.test(s),
+    );
+    itemsReales = (titulosSueltos.length ? titulosSueltos : [perfil.categoriaCorta, 'Asesoría Especializada', 'Soporte Integral'])
+      .slice(0, 6)
+      .map((s, idx) => ({
+        nombre: s.slice(0, 80),
+        descripcion: (
+          ctx.parrafosReales?.[idx + 1] ||
+          `Atención especializada en ${s.toLowerCase()} por parte del equipo de ${nombreLimpio}.`
+        ).slice(0, 240),
+        precio: 0,
+        destacado: idx === 0,
+      }));
+  }
+
+  // 2. Narrativa "Nosotros" basada en los párrafos reales extraídos del cliente
+  const parrafosNosotros = (ctx.parrafosReales || []).slice(0, 2).join('\n');
+  const textoNosotrosReal = (
+    parrafosNosotros ||
+    t.seo.metaDescription ||
+    `${nombreLimpio} brinda soluciones de ${perfil.categoriaCorta.toLowerCase()} en ${ciudadPrincipal} con enfoque en calidad, cumplimiento y atención cercana.`
+  ).slice(0, 1150);
+
+  // 3. Indicadores reales (usa cifras detectadas en su web o datos verificables de su cobertura)
+  const datosKpi = ctx.cifrasReales?.length
+    ? ctx.cifrasReales.slice(0, 3)
+    : [
+        ...(ctx.ciudadesDetectadas?.length > 1
+          ? [{ valor: `${ctx.ciudadesDetectadas.length}`, etiqueta: 'ciudades con cobertura' }]
+          : [{ valor: '100%', etiqueta: 'atención personalizada' }]),
+        { valor: `${itemsReales.length}+`, etiqueta: 'líneas especializadas' },
+        { valor: 'Directo', etiqueta: 'contacto sin intermediarios' },
+      ];
+
+  // 4. Titular Hero real mejorado (toma el H1 real del cliente o construye uno específico con su servicio #1)
+  const h1Original = t.seo.h1Textos[0];
+  const esloganContextual = (
+    h1Original && h1Original.length > 8 && !/^inicio$|^bienvenidos?$/i.test(h1Original)
+      ? h1Original
+      : `${itemsReales[0]?.nombre || perfil.categoriaCorta} con el respaldo de ${nombreLimpio}`
+  ).slice(0, 120);
+
+  const descripcionContextual = (
+    t.seo.metaDescription ||
+    ctx.parrafosReales?.[0] ||
+    `${nombreLimpio}: especialistas en ${itemsReales.map((i) => i.nombre).slice(0, 3).join(', ')} en ${ciudadPrincipal}.`
+  ).slice(0, 400);
+
+  // 5. FAQs específicas generadas sobre el nombre, servicios y ciudades reales del sitio evaluado
+  const faqsContextuales =
+    plantillaElegida === 'corporativo'
+      ? [
+          {
+            pregunta: `¿Qué líneas principales ofrece ${nombreLimpio}?`,
+            respuesta: `Contamos con atención especializada en ${itemsReales.map((i) => i.nombre).slice(0, 4).join(', ')}, adaptando el alcance a cada cliente.`.slice(0, 480),
+          },
+          {
+            pregunta: `¿En qué ciudades brinda cobertura ${nombreLimpio}?`,
+            respuesta: ctx.ciudadesDetectadas?.length
+              ? `Atendemos requerimientos en ${ctx.ciudadesDetectadas.join(', ')} y acompañamiento remoto o programado a nivel nacional.`
+              : `Brindamos atención principal en ${ciudadPrincipal} y cobertura para empresas en toda Colombia.`,
+          },
+          {
+            pregunta: `¿Cómo solicitar una cotización o diagnóstico inicial?`,
+            respuesta: `Puedes escribirnos directamente desde los botones de contacto de cada servicio${telValido ? ` o comunicarte al ${telValido}` : ''} para recibir respuesta oportuna.`,
+          },
+        ]
+      : undefined;
+
+  const sedesContextuales =
+    ctx.ciudadesDetectadas?.length > 1
+      ? ctx.ciudadesDetectadas.slice(0, 6).map((c) => ({
+          ciudad: c,
+          direccion: `Cobertura corporativa en ${c}`,
+          ...(telValido && { telefono: telValido }),
+        }))
+      : undefined;
 
   return {
     slugSugerido: `${slugBase}-v2`,
     temaSugerido: temaElegido,
-    plantillaSugerida: 'restaurante',
+    plantillaSugerida: plantillaElegida,
+    arquetipoDetectado: perfil.nombre,
     manifiestoBase: {
       slug: `${slugBase}-v2`,
-      plantilla: 'restaurante',
+      plantilla: plantillaElegida,
       tema: temaElegido,
+      personalizacion: {
+        varianteHero: perfil.hero,
+        varianteTarjetas: perfil.tarjetas,
+        escena3dForma: perfil.forma3d,
+      },
       negocio: {
         nombre: nombreLimpio,
-        eslogan: (t.seo.h1Textos[0] || 'Excelencia, confianza y resultados medibles').slice(0, 120),
-        descripcion: (
-          t.seo.metaDescription ||
-          `${nombreLimpio}: soluciones especializadas en Bogotá y Colombia con atención ágil y estándares de calidad.`
-        ).slice(0, 400),
-        categoria: 'Firma Especializada · Colombia',
-        ciudad: 'Bogotá D.C.',
-        direccion: 'Atención corporativa en Bogotá y toda Colombia',
+        eslogan: esloganContextual,
+        descripcion: descripcionContextual,
+        categoria: perfil.categoriaCorta.slice(0, 60),
+        ciudad: ciudadPrincipal.slice(0, 60),
+        direccion: ctx.ciudadesDetectadas?.length > 1
+          ? `Presencia en ${ctx.ciudadesDetectadas.slice(0, 4).join(', ')}`.slice(0, 140)
+          : `Atención en ${ciudadPrincipal}`.slice(0, 140),
         ...(telValido && { telefono: telValido }),
         ...(waDigitos && { whatsapp: waDigitos }),
         ...(mailValido && { email: mailValido }),
+        ...(Object.keys(ctx.redesSociales || {}).length && { redes: ctx.redesSociales }),
         mapa: {
-          consulta: `${nombreLimpio}, Bogotá, Colombia`,
+          consulta: `${nombreLimpio}, ${ciudadPrincipal}`.slice(0, 200),
           mostrarMapa: true,
         },
       },
       secciones: {
         nosotros: {
-          titulo: `Por qué elegir a ${nombreLimpio}`,
-          texto:
-            'Versión modernizada en Forja Modular con carga instantánea, jerarquía SEO limpia y experiencia móvil sin fricción.',
-          datos: [
-            { valor: '< 1s', etiqueta: 'carga optimizada' },
-            { valor: '100%', etiqueta: 'cumplimiento técnico' },
-          ],
+          titulo: `Respaldo y trayectoria de ${nombreLimpio}`.slice(0, 80),
+          texto: textoNosotrosReal,
+          datos: datosKpi,
         },
         menu: {
-          titulo: 'Portafolio de Servicios',
-          subtitulo: 'Conoce nuestras líneas de atención y solicita una propuesta personalizada.',
+          titulo: plantillaElegida === 'restaurante' ? 'Especialidades de la Casa' : 'Portafolio de Soluciones',
+          subtitulo: `Líneas de servicio estructuradas para clientes de ${nombreLimpio}.`.slice(0, 200),
           categorias: [
             {
-              nombre: 'Líneas Principales',
-              items: serviciosExtraidos,
+              nombre: perfil.categoriaCorta.slice(0, 40),
+              items: itemsReales,
             },
           ],
         },
+        ...(perfil.pasos?.length && { pasos: perfil.pasos }),
+        ...(faqsContextuales && { faqs: faqsContextuales }),
+        ...(sedesContextuales && { sedes: sedesContextuales }),
       },
       seo: {
-        titulo: `${nombreLimpio} | Especialistas en Bogotá y Colombia`.slice(0, 70),
-        descripcion: (
-          t.seo.metaDescription ||
-          `Conoce los servicios de ${nombreLimpio} en Colombia. Solicita diagnóstico o cotización inmediata.`
-        ).slice(0, 160),
+        titulo: `${nombreLimpio} | ${itemsReales[0]?.nombre || perfil.categoriaCorta}`.slice(0, 70),
+        descripcion: descripcionContextual.slice(0, 160),
       },
       legal: {
         responsable: nombreLimpio,
@@ -1004,7 +1340,7 @@ export async function auditarSitioWeb(rawUrl, opciones = {}) {
   ]);
 
   const evaluacion = calcularScoreYHallazgos(tecnico, cwvMovil);
-  const estrategia = construirEstrategiaDeterminista(tecnico, iaEstrategia);
+  const estrategia = construirEstrategiaDeterminista(tecnico, iaEstrategia, qdrant);
   const borradorForja = construirBorradorForja(tecnico, qdrant);
   const fecha = new Date().toISOString();
 

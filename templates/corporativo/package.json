@@ -1,0 +1,16 @@
+{
+  "name": "@forja/plantilla-corporativo",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Plantilla Astro + Three.js polimórfica para empresas B2B, tecnología, consultoría, salud y servicios especializados.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "astro": "^7.4.13",
+    "three": "^0.187.0"
+  }
+}

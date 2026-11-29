@@ -135,6 +135,9 @@ function renderizarFormulario() {
 
   $('#f-plantilla').value = m.plantilla;
   $('#f-slug').value = m.slug;
+  $('#f-var-hero').value = m.personalizacion?.varianteHero || '';
+  $('#f-var-tarjetas').value = m.personalizacion?.varianteTarjetas || '';
+  $('#f-var-forma3d').value = m.personalizacion?.escena3dForma || '';
 
   renderizarTarjetasTemas();
   renderizarPickersColores();
@@ -429,6 +432,17 @@ function recolectarManifiesto() {
     const v = $(sel).value.trim();
     return v ? v : undefined;
   };
+
+  // Preservar colores personalizados + variantes polimórficas seleccionadas
+  const coloresPrev = m.personalizacion?.colores || {};
+  const pers = {
+    ...(Object.keys(coloresPrev).length && { colores: coloresPrev }),
+    ...(optStr('#f-var-hero') && { varianteHero: optStr('#f-var-hero') }),
+    ...(optStr('#f-var-tarjetas') && { varianteTarjetas: optStr('#f-var-tarjetas') }),
+    ...(optStr('#f-var-forma3d') && { escena3dForma: optStr('#f-var-forma3d') }),
+  };
+  if (Object.keys(pers).length) m.personalizacion = pers;
+  else delete m.personalizacion;
 
   const redes = {};
   if (optStr('#f-ig')) redes.instagram = optStr('#f-ig');
@@ -917,7 +931,10 @@ function renderizarReporteAuditoria(rep) {
     .join('');
 
   const recsQdrant = (q.recomendaciones || [])
-    .map((r) => `<li><strong>${esc(r.nombre)}</strong> — Tema: <code>${esc(r.temaSugerido)}</code> · Licencia: ${esc(r.licencia)} (afinidad ${esc(r.score)})</li>`)
+    .map(
+      (r) =>
+        `<li><strong>${esc(r.nombre)}</strong> — Plantilla: <code>${esc(r.plantillaSugerida || 'corporativo')}</code> · Tema: <code>${esc(r.temaSugerido)}</code> · 3D: <code>${esc(r.escena3dSugerida || 'auto')}</code> (score ${esc(r.score)})</li>`,
+    )
     .join('');
 
   $('#audit-resultado').innerHTML = `

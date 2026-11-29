@@ -18,7 +18,7 @@
   },
   "radio": "10px",
   "escena3d": {
-    "forma": "burbujas",
-    "intensidad": 0.6
+    "forma": "ondas",
+    "intensidad": 0.75
   }
 }

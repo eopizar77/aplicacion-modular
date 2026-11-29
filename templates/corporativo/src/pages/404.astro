@@ -1,0 +1,15 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { negocio, baseUrl } from '../lib/site';
+---
+
+<Layout titulo={`Página no encontrada | ${negocio.nombre}`} noindex>
+  <main id="contenido" class="corp-seccion" style="min-height:80svh;display:grid;place-items:center;text-align:center">
+    <div class="contenedor contenedor--estrecho">
+      <span class="corp-eyebrow">Error 404</span>
+      <h1>Recurso no encontrado</h1>
+      <p class="corp-muted">La dirección solicitada no existe o cambió de ubicación.</p>
+      <p style="margin-top:1.5rem"><a class="btn-corp" href={baseUrl('/')}>Ir a la portada</a></p>
+    </div>
+  </main>
+</Layout>

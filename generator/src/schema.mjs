@@ -42,6 +42,10 @@ export const coloresSchema = z
   })
   .strict();
 
+export const FORMAS_3D = ['organica', 'burbujas', 'hojas', 'red-nodos', 'ondas'];
+export const VARIANTES_HERO = ['inmersivo-3d', 'split-ejecutivo', 'editorial-centrado'];
+export const VARIANTES_TARJETAS = ['cristal-3d', 'bento-borde', 'minimal-elevado'];
+
 export const temaSchema = z
   .object({
     id: z.string().regex(SLUG_RE),
@@ -58,7 +62,7 @@ export const temaSchema = z
     radio: z.string().regex(/^\d{1,2}px$/, 'Radio inválido, ej: 16px'),
     escena3d: z
       .object({
-        forma: z.enum(['organica', 'burbujas', 'hojas']),
+        forma: z.enum(FORMAS_3D),
         intensidad: z.number().min(0.2).max(1.5),
       })
       .strict(),
@@ -163,6 +167,9 @@ export const sitioSchema = z
     personalizacion: z
       .object({
         colores: coloresSchema.partial().optional(),
+        varianteHero: z.enum(VARIANTES_HERO).optional(),
+        varianteTarjetas: z.enum(VARIANTES_TARJETAS).optional(),
+        escena3dForma: z.enum(FORMAS_3D).optional(),
       })
       .strict()
       .optional(),
@@ -253,6 +260,40 @@ export const sitioSchema = z
                 autor: texto(60),
                 texto: texto(400),
                 estrellas: z.number().int().min(1).max(5).default(5),
+              })
+              .strict(),
+          )
+          .max(8)
+          .optional(),
+        pasos: z
+          .array(
+            z
+              .object({
+                titulo: texto(80),
+                descripcion: texto(300),
+              })
+              .strict(),
+          )
+          .max(6)
+          .optional(),
+        faqs: z
+          .array(
+            z
+              .object({
+                pregunta: texto(160),
+                respuesta: texto(500),
+              })
+              .strict(),
+          )
+          .max(10)
+          .optional(),
+        sedes: z
+          .array(
+            z
+              .object({
+                ciudad: texto(60),
+                direccion: texto(140),
+                telefono: textoOpc(30),
               })
               .strict(),
           )

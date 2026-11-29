@@ -1,59 +1,114 @@
-// Conector ligero hacia Qdrant (192.168.20.52:6333) sin modelos pesados en RAM.
-// Usa proyección vectorial determinista por trigramas/tokens (64 dimensiones, distancia Cosine)
-// para indexar plantillas, temas, escenas 3D (licencias MIT/CC0) e historial de auditorías
-// consumiendo < 2 MB de RAM en el servidor Proxmox de 16 GB.
+// Conector ligero hacia Qdrant (192.168.20.52:6333) con Semantic Routing multi-plantilla.
+// Proyecta descripciones y vocabulario del DOM en vectores de 256 dimensiones (Cosine)
+// para recomendar automáticamente Plantilla + Tema + Variante de Hero/Tarjetas + Geometría 3D.
 import crypto from 'node:crypto';
 import { RUTAS, listarIds, cargarPlantilla, cargarTema } from '../../generator/src/generate.mjs';
 
 const QDRANT_URL = (process.env.QDRANT_URL || 'http://192.168.20.52:6333').replace(/\/$/, '');
 const QDRANT_API_KEY = (process.env.QDRANT_API_KEY || '').trim();
 const DIM = 256;
-const COL_CATALOGO = 'forja_catalogo';
-const COL_AUDITORIAS = 'forja_auditorias';
+const COL_CATALOGO = 'forja_catalogo_v2';
+const COL_AUDITORIAS = 'forja_auditorias_v2';
 const TIMEOUT_MS = 3500;
 
-// Catálogo semilla de plantillas y recursos open-source (100 % licencias permisivas MIT / CC0)
-// listos para adaptar como "Caminos Dorados" en templates/<sector>.
 export const PRESETS_REPOSITORIOS_ABIERTOS = [
   {
-    id: 'preset-corporativo-b2b',
-    tipo: 'blueprint-externo',
-    nombre: 'Corporativo B2B / Firmas Contables y Legales',
+    id: 'preset-ingenieria-ti',
+    tipo: 'arquetipo-sectorial',
+    nombre: 'Ingeniería, Tecnología, Software, Seguridad y Soluciones Industriales',
     licencia: 'MIT',
-    fuenteReferencia: 'AstroWind / Accessible Astro Starter (MIT)',
-    sectores: 'auditoria revisoría fiscal contabilidad impuestos consultoria legal abogados finanzas b2b empresas',
-    temaSugerido: 'ejecutivo',
-    escena3dSugerida: 'burbujas (esferas cristalinas de baja intensidad 0.6)',
+    fuenteReferencia: 'Forja Corporativo + Three.js Network Constellation (MIT)',
+    sectores:
+      'software tecnologia sistemas ingenieria redes soporte nube ciberseguridad automatizacion telecomunicaciones electronica mantenimiento integral soluciones sas ti desarrollo datos',
+    plantillaSugerida: 'corporativo',
+    temaSugerido: 'cobalto',
+    varianteHero: 'split-ejecutivo',
+    varianteTarjetas: 'bento-borde',
+    escena3dSugerida: 'red-nodos',
   },
   {
-    id: 'preset-ferreteria-industrial',
-    tipo: 'blueprint-externo',
-    nombre: 'Catálogo Industrial / Ferreterías y Construcción',
-    licencia: 'MIT + CC0 3D',
-    fuenteReferencia: 'Astro Catalog Starter (MIT) + Kenney Low-Poly Tools (CC0)',
-    sectores: 'ferreteria herramientas construccion repuestos tornilleria materiales electricos industrial',
-    temaSugerido: 'brasa',
-    escena3dSugerida: 'organica (geometría facetada metálica)',
+    id: 'preset-corporativo-b2b',
+    tipo: 'arquetipo-sectorial',
+    nombre: 'Firma Contable, Auditoría, Revisoría Fiscal, Legal y Consultoría B2B',
+    licencia: 'MIT',
+    fuenteReferencia: 'Forja Corporativo + Architectural Wave Grid (MIT)',
+    sectores:
+      'auditoria revisoria fiscal contabilidad contadores impuestos tributaria niif dian consultoria asesoria juridica abogados derecho financiero societario inmobiliaria seguros gestion',
+    plantillaSugerida: 'corporativo',
+    temaSugerido: 'ejecutivo',
+    varianteHero: 'split-ejecutivo',
+    varianteTarjetas: 'minimal-elevado',
+    escena3dSugerida: 'ondas',
   },
   {
     id: 'preset-salud-consultorio',
-    tipo: 'blueprint-externo',
-    nombre: 'Clínica / Consultorio Médico y Odontológico',
+    tipo: 'arquetipo-sectorial',
+    nombre: 'Salud, IPS, Clínicas, Odontología, SST y Laboratorios',
     licencia: 'MIT',
-    fuenteReferencia: 'Accessible Astro Starter (MIT) WCAG AA',
-    sectores: 'salud odontologia medico clinica laboratorio bienestar psicologia fisioterapia citas',
+    fuenteReferencia: 'Accessible Astro Healthcare Pattern (MIT)',
+    sectores:
+      'salud ips clinica medico medicina odontologia consultorio laboratorio pacientes citas rehabilitacion psicologia sst ocupacional bienestar enfermeria',
+    plantillaSugerida: 'corporativo',
     temaSugerido: 'oceano',
-    escena3dSugerida: 'burbujas (esferas suaves translúcidas)',
+    varianteHero: 'split-ejecutivo',
+    varianteTarjetas: 'minimal-elevado',
+    escena3dSugerida: 'burbujas',
+  },
+  {
+    id: 'preset-ferreteria-industrial',
+    tipo: 'arquetipo-sectorial',
+    nombre: 'Comercio Industrial, Ferretería, Construcción, Logística y Automotriz',
+    licencia: 'MIT + CC0',
+    fuenteReferencia: 'Forja Industrial Bento + Low-Poly Faceted Core (CC0)',
+    sectores:
+      'ferreteria herramientas construccion materiales acero repuestos taller automotriz transporte carga logistica maquinaria suministros distribuidora equipos obra',
+    plantillaSugerida: 'corporativo',
+    temaSugerido: 'brasa',
+    varianteHero: 'inmersivo-3d',
+    varianteTarjetas: 'bento-borde',
+    escena3dSugerida: 'organica',
   },
   {
     id: 'preset-eco-bienestar',
-    tipo: 'blueprint-externo',
-    nombre: 'Spa, Belleza, Café de Especialidad y Sostenibilidad',
+    tipo: 'arquetipo-sectorial',
+    nombre: 'Sostenibilidad, Agro, Arquitectura, Spa, Estética y Marcas de Autor',
     licencia: 'MIT + CC0',
-    fuenteReferencia: 'Astro Minimal Landing (MIT) + Poly Haven HDRI (CC0)',
-    sectores: 'spa salon belleza peluqueria estetica cafe panaderia artesanal vegetariano organico',
+    fuenteReferencia: 'Forja Editorial + Organic Torus Knot (MIT)',
+    sectores:
+      'ambiental sostenible energia solar agro agricola campo arquitectura diseno interior spa belleza estetica peluqueria cosmetica natural organico',
+    plantillaSugerida: 'corporativo',
     temaSugerido: 'bosque',
-    escena3dSugerida: 'hojas (nudo toroidal orgánico con partículas)',
+    varianteHero: 'editorial-centrado',
+    varianteTarjetas: 'cristal-3d',
+    escena3dSugerida: 'hojas',
+  },
+  {
+    id: 'preset-gastronomia-parrilla',
+    tipo: 'arquetipo-sectorial',
+    nombre: 'Gastronomía: Asaderos, Parrillas, Hamburgueserías, Pizzerías y Bares',
+    licencia: 'MIT',
+    fuenteReferencia: 'Forja Restaurante 3D Brasa (MIT)',
+    sectores:
+      'restaurante asadero parrilla carnes hamburguesa pizza bar cervezas almuerzos domicilios menu carta platos cocina lena gastronomia',
+    plantillaSugerida: 'restaurante',
+    temaSugerido: 'brasa',
+    varianteHero: 'inmersivo-3d',
+    varianteTarjetas: 'cristal-3d',
+    escena3dSugerida: 'organica',
+  },
+  {
+    id: 'preset-gastronomia-fresca',
+    tipo: 'arquetipo-sectorial',
+    nombre: 'Gastronomía: Cafés, Cevicherías, Mariscos, Pastelerías y Brunch',
+    licencia: 'MIT',
+    fuenteReferencia: 'Forja Restaurante 3D Océano (MIT)',
+    sectores:
+      'cevicheria mariscos pescado cafe cafeteria panaderia pasteleria postres heladeria brunch saludable jugos desayuno',
+    plantillaSugerida: 'restaurante',
+    temaSugerido: 'oceano',
+    varianteHero: 'inmersivo-3d',
+    varianteTarjetas: 'cristal-3d',
+    escena3dSugerida: 'burbujas',
   },
 ];
 
@@ -67,7 +122,6 @@ function normalizarTexto(texto) {
     .trim();
 }
 
-/** Convierte texto en un vector unitario determinista de 64 dimensiones (Feature Hashing). */
 export function textoAVector(texto) {
   const vec = new Float64Array(DIM);
   const limpio = normalizarTexto(texto);
@@ -75,18 +129,18 @@ export function textoAVector(texto) {
     vec[0] = 1;
     return Array.from(vec);
   }
-  const tokens = limpio.split(' ');
+  const tokens = limpio.split(' ').filter((t) => t.length > 2);
   const rasgos = [...tokens];
   for (const tok of tokens) {
     if (tok.length >= 4) {
-      for (let i = 0; i <= tok.length - 3; i++) rasgos.push(tok.slice(i, i + 3));
+      for (let i = 0; i <= tok.length - 4; i++) rasgos.push(tok.slice(i, i + 4));
     }
   }
   for (const r of rasgos) {
     const h = crypto.createHash('md5').update(r).digest();
     const idx = h[0] % DIM;
     const signo = h[1] % 2 === 0 ? 1 : -1;
-    const peso = r.length > 3 ? 1.5 : 0.8;
+    const peso = r.length > 4 ? 1.8 : 0.9;
     vec[idx] += signo * peso;
   }
   let norma = 0;
@@ -138,15 +192,35 @@ async function asegurarColeccion(nombre) {
 
 function construirItemsCatalogo() {
   const items = [];
+  // Priorizamos los arquetipos sectoriales completos para que el Semantic Router devuelva plantilla + tema + variantes + 3D
+  for (const pr of PRESETS_REPOSITORIOS_ABIERTOS) {
+    items.push({
+      id: `preset:${pr.id}`,
+      tipo: pr.tipo,
+      nombre: pr.nombre,
+      licencia: pr.licencia,
+      plantillaSugerida: pr.plantillaSugerida,
+      temaSugerido: pr.temaSugerido,
+      varianteHero: pr.varianteHero,
+      varianteTarjetas: pr.varianteTarjetas,
+      escena3dSugerida: pr.escena3dSugerida,
+      texto: `${pr.nombre} ${pr.sectores}`,
+      payload: pr,
+    });
+  }
   for (const id of listarIds(RUTAS.plantillas)) {
     const p = cargarPlantilla(id);
     items.push({
       id: `plantilla:${p.id}`,
       tipo: 'plantilla-instalada',
       nombre: p.nombre,
-      licencia: 'MIT (Propia Forja)',
-      temaSugerido: p.temasRecomendados[0] || 'brasa',
-      texto: `${p.nombre} ${p.sector} ${p.descripcion} restaurante comida gastronomia menu carta whatsapp`,
+      licencia: 'MIT (Forja)',
+      plantillaSugerida: p.id,
+      temaSugerido: p.temasRecomendados[0] || 'ejecutivo',
+      varianteHero: p.id === 'corporativo' ? 'split-ejecutivo' : 'inmersivo-3d',
+      varianteTarjetas: p.id === 'corporativo' ? 'bento-borde' : 'cristal-3d',
+      escena3dSugerida: p.id === 'corporativo' ? 'red-nodos' : 'organica',
+      texto: `${p.nombre} ${p.sector} ${p.descripcion}`,
       payload: p,
     });
   }
@@ -156,27 +230,19 @@ function construirItemsCatalogo() {
       id: `tema:${t.id}`,
       tipo: 'tema-instalado',
       nombre: `Tema ${t.nombre}`,
-      licencia: 'MIT (Propia Forja)',
+      licencia: 'MIT (Forja)',
+      plantillaSugerida: id === 'brasa' ? 'restaurante' : 'corporativo',
       temaSugerido: t.id,
+      varianteHero: 'split-ejecutivo',
+      varianteTarjetas: 'bento-borde',
+      escena3dSugerida: t.escena3d.forma,
       texto: `${t.nombre} ${t.modo} ${t.descripcion} ${t.escena3d.forma}`,
       payload: { id: t.id, modo: t.modo, escena3d: t.escena3d },
-    });
-  }
-  for (const pr of PRESETS_REPOSITORIOS_ABIERTOS) {
-    items.push({
-      id: `preset:${pr.id}`,
-      tipo: pr.tipo,
-      nombre: pr.nombre,
-      licencia: pr.licencia,
-      temaSugerido: pr.temaSugerido,
-      texto: `${pr.nombre} ${pr.sectores} ${pr.escena3dSugerida}`,
-      payload: pr,
     });
   }
   return items;
 }
 
-/** Sincroniza plantillas, temas y blueprints MIT/CC0 con Qdrant (:6333). */
 export async function sincronizarCatalogoQdrant() {
   const items = construirItemsCatalogo();
   const okCol = await asegurarColeccion(COL_CATALOGO);
@@ -185,7 +251,7 @@ export async function sincronizarCatalogoQdrant() {
       conectado: false,
       qdrantUrl: QDRANT_URL,
       itemsLocales: items.length,
-      mensaje: 'Qdrant no accesible desde este host; operando con índice vectorial en memoria local.',
+      mensaje: 'Qdrant no accesible desde este host; operando con Semantic Router vectorial en memoria.',
     };
   }
   const points = items.map((it) => ({
@@ -196,7 +262,11 @@ export async function sincronizarCatalogoQdrant() {
       tipo: it.tipo,
       nombre: it.nombre,
       licencia: it.licencia,
+      plantillaSugerida: it.plantillaSugerida,
       temaSugerido: it.temaSugerido,
+      varianteHero: it.varianteHero,
+      varianteTarjetas: it.varianteTarjetas,
+      escena3dSugerida: it.escena3dSugerida,
       detalle: it.payload,
     },
   }));
@@ -209,12 +279,12 @@ export async function sincronizarCatalogoQdrant() {
   };
 }
 
-/** Busca en Qdrant (o respaldo en memoria) las piezas más afines al negocio auditado. */
 export async function recomendarPiezasParaSitio(textoConsulta) {
   const vector = textoAVector(textoConsulta);
+  // Filtramos primero por arquetipos sectoriales para decidir ruta óptima de diseño
   const resQdrant = await qdrantFetch(`/collections/${COL_CATALOGO}/points/search`, 'POST', {
     vector,
-    limit: 3,
+    limit: 4,
     with_payload: true,
   });
 
@@ -228,7 +298,6 @@ export async function recomendarPiezasParaSitio(textoConsulta) {
     };
   }
 
-  // Respaldo exacto en memoria si Qdrant está en otra red o apagado
   const items = construirItemsCatalogo();
   const ordenados = items
     .map((it) => ({
@@ -237,19 +306,22 @@ export async function recomendarPiezasParaSitio(textoConsulta) {
       tipo: it.tipo,
       nombre: it.nombre,
       licencia: it.licencia,
+      plantillaSugerida: it.plantillaSugerida,
       temaSugerido: it.temaSugerido,
+      varianteHero: it.varianteHero,
+      varianteTarjetas: it.varianteTarjetas,
+      escena3dSugerida: it.escena3dSugerida,
       detalle: it.payload,
     }))
     .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
+    .slice(0, 4);
 
   return {
-    origen: 'memoria_local',
+    origen: 'semantic_router_local',
     recomendaciones: ordenados,
   };
 }
 
-/** Guarda el resumen vectorial de una auditoría web en Qdrant (colección forja_auditorias). */
 export async function registrarAuditoriaEnQdrant(resumenAuditoria) {
   const okCol = await asegurarColeccion(COL_AUDITORIAS);
   if (!okCol) return false;

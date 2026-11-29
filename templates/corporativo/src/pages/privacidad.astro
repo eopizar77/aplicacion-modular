@@ -1,0 +1,45 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { site, negocio, baseUrl } from '../lib/site';
+
+const responsable = site.legal?.responsable ?? negocio.nombre;
+const correo = site.legal?.emailDatos ?? negocio.email;
+const fecha = new Date().toLocaleDateString('es-CO', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'America/Bogota',
+});
+---
+
+<Layout titulo={`Política de tratamiento de datos | ${negocio.nombre}`}>
+  <main id="contenido" class="corp-seccion" style="padding-top:6rem">
+    <div class="contenedor contenedor--estrecho">
+      <span class="corp-eyebrow">Cumplimiento Normativo · Ley 1581 de 2012</span>
+      <h1>Política de tratamiento de datos personales</h1>
+      <p class="corp-muted">Última actualización: {fecha}</p>
+
+      <h2>1. Responsable del tratamiento</h2>
+      <p>
+        <strong>{responsable}</strong>{negocio.nit && <>, NIT {negocio.nit}</>}, ubicado en {negocio.direccion}, {negocio.ciudad},
+        Colombia{correo && <> · Correo oficial de Habeas Data: <a href={`mailto:${correo}`}>{correo}</a></>}.
+      </p>
+
+      <h2>2. Privacidad por diseño</h2>
+      <p>
+        Este sitio web no instala cookies publicitarias ni rastreadores ocultos. Únicamente tratamos la información de contacto
+        que el titular suministra de forma voluntaria al comunicarse por nuestros canales corporativos para cotizaciones, soporte
+        o prestación de servicios contratados, conforme a la Ley 1581 de 2012 y el Decreto 1377 de 2013.
+      </p>
+
+      <h2>3. Derechos de los titulares (ARCO)</h2>
+      <p>
+        El titular puede conocer, actualizar, rectificar y solicitar la supresión de sus datos o revocar su autorización en
+        cualquier momento escribiendo a {correo ? <a href={`mailto:${correo}`}>{correo}</a> : 'nuestros canales oficiales'}.
+        Las consultas se responden en un máximo de diez (10) días hábiles y los reclamos en quince (15) días hábiles.
+      </p>
+
+      <p style="margin-top:2rem"><a class="btn-corp" href={baseUrl('/')}>Volver al inicio</a></p>
+    </div>
+  </main>
+</Layout>

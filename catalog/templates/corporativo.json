@@ -1,0 +1,11 @@
+{
+  "id": "corporativo",
+  "nombre": "Corporativo B2B & Servicios 3D",
+  "version": "0.2.0",
+  "sector": "empresas-servicios",
+  "descripcion": "Arquitectura empresarial polimórfica para firmas de ingeniería, tecnología, auditoría, consultoría, salud, comercio e industria: Hero Split Ejecutivo con visor 3D (Red de Nodos u Ondas), portafolio Bento numerado con cotización directa por servicio, línea de metodología, sedes, acordeón FAQ con Schema.org y cumplimiento Ley 1581.",
+  "directorio": "templates/corporativo",
+  "secciones": ["hero3d", "soluciones", "metodologia", "nosotros", "faqs", "sedes", "contacto", "privacidad"],
+  "temasRecomendados": ["cobalto", "ejecutivo", "oceano", "bosque"],
+  "ejemplo": "sites/demo-corporativo"
+}

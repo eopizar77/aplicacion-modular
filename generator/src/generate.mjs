@@ -125,13 +125,22 @@ export function resolverSitio(slug) {
   const tema = {
     ...temaBase,
     colores: { ...temaBase.colores, ...(manifiesto.personalizacion?.colores ?? {}) },
+    escena3d: {
+      ...temaBase.escena3d,
+      ...(manifiesto.personalizacion?.escena3dForma && { forma: manifiesto.personalizacion.escena3dForma }),
+    },
+  };
+  const variantes = {
+    hero: manifiesto.personalizacion?.varianteHero || (plantilla.id === 'corporativo' ? 'split-ejecutivo' : 'inmersivo-3d'),
+    tarjetas: manifiesto.personalizacion?.varianteTarjetas || (plantilla.id === 'corporativo' ? 'bento-borde' : 'cristal-3d'),
   };
   const { $schema, personalizacion, ...resto } = manifiesto;
   const resuelto = {
     ...resto,
     tema,
+    variantes,
     plantillaInfo: { id: plantilla.id, version: plantilla.version },
-    generado: { fecha: new Date().toISOString(), generador: 'forja@0.1.0' },
+    generado: { fecha: new Date().toISOString(), generador: 'forja@0.2.0' },
   };
   return { resuelto, plantilla, dirSitio: dir };
 }

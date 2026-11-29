@@ -1,0 +1,384 @@
+---
+import Layout from '../layouts/Layout.astro';
+import {
+  negocio,
+  tema,
+  secciones,
+  variantes,
+  precio,
+  baseUrl,
+  assetUrl,
+  whatsappUrl,
+  mapaUrls,
+  iniciales,
+  type ItemServicio,
+} from '../lib/site';
+
+const wa = whatsappUrl();
+const mapa = mapaUrls();
+const mostrarMapa = negocio.mapa?.mostrarMapa !== false;
+const datos = secciones.nosotros?.datos ?? [];
+const pasos = secciones.pasos ?? [];
+const faqs = secciones.faqs ?? [];
+const sedes = secciones.sedes ?? [];
+const testimonios = secciones.testimonios ?? [];
+const menu = secciones.menu;
+const tienePrecios = menu?.categorias?.some((c: any) => c.items?.some((i: ItemServicio) => i.precio > 0));
+const ctaPrimarioHref =
+  wa || (negocio.email ? `mailto:${negocio.email}` : negocio.telefono ? `tel:${negocio.telefono.replace(/[^+0-9]/g, '')}` : '#contacto');
+
+const colores3d = JSON.stringify({
+  primario: tema.colores.primario,
+  secundario: tema.colores.secundario,
+  acento: tema.colores.acento,
+  fondo: tema.colores.fondo,
+});
+const alineacion3d = variantes.hero === 'split-ejecutivo' || variantes.hero === 'editorial-centrado' ? 'centro' : 'derecha';
+const redes = Object.entries(negocio.redes ?? {}) as [string, string][];
+const anio = new Date().getFullYear();
+---
+
+<Layout>
+  <!-- Cabecera Ejecutiva -->
+  <header class="corp-nav">
+    <div class="contenedor corp-nav__fila">
+      <a class="corp-marca" href={baseUrl('/')}>
+        {
+          negocio.logo ? (
+            <img src={assetUrl(negocio.logo)} alt="" width="38" height="38" class="corp-marca__img" />
+          ) : (
+            <span class="corp-marca__mono" aria-hidden="true">{iniciales(negocio.nombre)}</span>
+          )
+        }
+        <div>
+          <strong>{negocio.nombre}</strong>
+          {negocio.categoria && <small>{negocio.categoria}</small>}
+        </div>
+      </a>
+
+      <nav aria-label="Navegación principal">
+        <ul class="corp-links">
+          {menu && <li><a href="#soluciones">Soluciones</a></li>}
+          {pasos.length > 0 && <li><a href="#metodologia">Proceso</a></li>}
+          {secciones.nosotros && <li><a href="#respaldo">Nosotros</a></li>}
+          {faqs.length > 0 && <li><a href="#preguntas">Preguntas</a></li>}
+          <li><a href="#contacto">Contacto</a></li>
+        </ul>
+      </nav>
+
+      <a class="btn-corp btn-corp--sm" href={ctaPrimarioHref} target={wa ? '_blank' : undefined} rel={wa ? 'noopener noreferrer' : undefined}>
+        {wa ? 'Hablar con asesor' : 'Solicitar propuesta'}
+      </a>
+    </div>
+  </header>
+
+  <!-- Hero Polimórfico (Split Ejecutivo / Editorial Centrado / Inmersivo 3D) -->
+  <section class:list={['corp-hero', `corp-hero--${variantes.hero}`]} aria-labelledby="hero-h1">
+    {
+      variantes.hero !== 'split-ejecutivo' && (
+        <div
+          class="corp-escena corp-escena--fondo"
+          data-hero3d
+          data-forma={tema.escena3d.forma}
+          data-intensidad={tema.escena3d.intensidad}
+          data-colores={colores3d}
+          data-modo={tema.modo}
+          data-alineacion={alineacion3d}
+          aria-hidden="true"
+        >
+          <div class="corp-escena__fallback"></div>
+        </div>
+      )
+    }
+
+    <div class="contenedor corp-hero__grid">
+      <div class="corp-hero__copy">
+        <div class="corp-badge">
+          <span class="corp-badge__dot" aria-hidden="true"></span>
+          <span>{negocio.categoria || 'Soluciones Empresariales'} · {negocio.ciudad}</span>
+        </div>
+
+        <h1 id="hero-h1">{negocio.eslogan || negocio.nombre}</h1>
+        <p class="corp-lead">{negocio.descripcion}</p>
+
+        <div class="corp-hero__ctas">
+          <a class="btn-corp" href={ctaPrimarioHref} target={wa ? '_blank' : undefined} rel={wa ? 'noopener noreferrer' : undefined}>
+            {wa ? 'Solicitar diagnóstico por WhatsApp' : 'Solicitar cotización'}
+          </a>
+          {menu && <a class="btn-corp btn-corp--outline" href="#soluciones">Explorar portafolio</a>}
+        </div>
+
+        {
+          datos.length > 0 && (
+            <dl class="corp-kpis">
+              {datos.map((d: any) => (
+                <div>
+                  <dt>{d.valor}</dt>
+                  <dd>{d.etiqueta}</dd>
+                </div>
+              ))}
+            </dl>
+          )
+        }
+      </div>
+
+      {
+        variantes.hero === 'split-ejecutivo' && (
+          <div class="corp-visor3d card-poly">
+            <div
+              class="corp-escena"
+              data-hero3d
+              data-forma={tema.escena3d.forma}
+              data-intensidad={tema.escena3d.intensidad}
+              data-colores={colores3d}
+              data-modo={tema.modo}
+              data-alineacion="centro"
+              aria-hidden="true"
+            >
+              <div class="corp-escena__fallback"></div>
+            </div>
+            <div class="corp-visor3d__pie">
+              <span>{negocio.nombre}</span>
+              <small>{negocio.barrio ? `${negocio.barrio}, ` : ''}{negocio.ciudad}</small>
+            </div>
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <main id="contenido">
+    <!-- 1. Portafolio Bento Numerado -->
+    {
+      menu && (
+        <section id="soluciones" class="corp-seccion">
+          <div class="contenedor">
+            <header class="corp-seccion__head">
+              <span class="corp-eyebrow">{tienePrecios ? 'Planes y Tarifas' : 'Líneas de Servicio'}</span>
+              <h2>{menu.titulo}</h2>
+              {menu.subtitulo && <p class="corp-muted">{menu.subtitulo}</p>}
+            </header>
+
+            {menu.categorias.map((cat: any) => (
+              <div class="corp-cat">
+                {menu.categorias.length > 1 && <h3 class="corp-cat__titulo">{cat.nombre}</h3>}
+                <div class="corp-bento-grid">
+                  {cat.items.map((it: ItemServicio, idx: number) => {
+                    const linkServicio =
+                      whatsappUrl(`Hola ${negocio.nombre}, me interesa información sobre: ${it.nombre}.`) || '#contacto';
+                    return (
+                      <article class:list={['corp-servicio card-poly tilt', { 'corp-servicio--dest': it.destacado }]}>
+                        <div class="corp-servicio__top">
+                          <span class="corp-num">{String(idx + 1).padStart(2, '0')}</span>
+                          <span class="corp-precio">{it.precio > 0 ? precio(it.precio) : 'A medida'}</span>
+                        </div>
+                        <h4>{it.nombre}</h4>
+                        {it.descripcion && <p>{it.descripcion}</p>}
+                        {(it.destacado || it.etiquetas?.length) && (
+                          <ul class="corp-tags">
+                            {it.destacado && <li class="corp-tag corp-tag--dest">Clave</li>}
+                            {it.etiquetas?.map((e) => <li class="corp-tag">{e}</li>)}
+                          </ul>
+                        )}
+                        <a
+                          class="corp-servicio__link"
+                          href={linkServicio}
+                          target={wa ? '_blank' : undefined}
+                          rel={wa ? 'noopener noreferrer' : undefined}
+                        >
+                          Consultar alcance →
+                        </a>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )
+    }
+
+    <!-- 2. Metodología / Proceso en Pasos -->
+    {
+      pasos.length > 0 && (
+        <section id="metodologia" class="corp-seccion corp-seccion--alt">
+          <div class="contenedor">
+            <header class="corp-seccion__head">
+              <span class="corp-eyebrow">Cómo Trabajamos</span>
+              <h2>Metodología clara de principio a fin</h2>
+            </header>
+            <ol class="corp-pasos">
+              {pasos.map((p: any, i: number) => (
+                <li class="corp-paso card-poly">
+                  <span class="corp-paso__num">Paso {String(i + 1).padStart(2, '0')}</span>
+                  <h3>{p.titulo}</h3>
+                  <p>{p.descripcion}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      )
+    }
+
+    <!-- 3. Respaldo / Historia -->
+    {
+      secciones.nosotros && (
+        <section id="respaldo" class="corp-seccion">
+          <div class="contenedor corp-respaldo">
+            <div>
+              <span class="corp-eyebrow">Trayectoria y Respaldo</span>
+              <h2>{secciones.nosotros.titulo}</h2>
+            </div>
+            <div class="corp-respaldo__texto">
+              {secciones.nosotros.texto.split(/\n+/).map((p: string) => <p>{p}</p>)}
+            </div>
+          </div>
+        </section>
+      )
+    }
+
+    <!-- 4. Testimonios -->
+    {
+      testimonios.length > 0 && (
+        <section class="corp-seccion corp-seccion--alt" aria-labelledby="test-h2">
+          <div class="contenedor">
+            <header class="corp-seccion__head">
+              <span class="corp-eyebrow">Confianza Comprobada</span>
+              <h2 id="test-h2">Lo que destacan nuestros aliados</h2>
+            </header>
+            <div class="corp-bento-grid">
+              {testimonios.map((t: any) => (
+                <blockquote class="corp-quote card-poly">
+                  <div class="corp-stars" aria-label={`${t.estrellas} de 5`}>{'★'.repeat(t.estrellas)}</div>
+                  <p>“{t.texto}”</p>
+                  <footer>— {t.autor}</footer>
+                </blockquote>
+              ))}
+            </div>
+          </div>
+        </section>
+      )
+    }
+
+    <!-- 5. Preguntas Frecuentes (SEO FAQPage) -->
+    {
+      faqs.length > 0 && (
+        <section id="preguntas" class="corp-seccion">
+          <div class="contenedor contenedor--estrecho">
+            <header class="corp-seccion__head">
+              <span class="corp-eyebrow">Preguntas Frecuentes</span>
+              <h2>Respuestas claras antes de iniciar</h2>
+            </header>
+            <div class="corp-faqs">
+              {faqs.map((f: any, idx: number) => (
+                <details class="corp-faq card-poly" open={idx === 0}>
+                  <summary>{f.pregunta}</summary>
+                  <p>{f.respuesta}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      )
+    }
+
+    <!-- 6. Sedes + Contacto Directo -->
+    <section id="contacto" class="corp-seccion corp-seccion--alt">
+      <div class="contenedor">
+        {
+          sedes.length > 0 && (
+            <div class="corp-sedes-wrap">
+              <span class="corp-eyebrow">Presencia y Sedes</span>
+              <div class="corp-sedes">
+                {sedes.map((s: any) => (
+                  <div class="corp-sede card-poly">
+                    <strong>{s.ciudad}</strong>
+                    <span>{s.direccion}</span>
+                    {s.telefono && <small>{s.telefono}</small>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )
+        }
+
+        <div class="corp-contacto">
+          <div>
+            <span class="corp-eyebrow">Contacto Corporativo</span>
+            <h2>Hablemos sobre tu proyecto o requerimiento</h2>
+            <p class="corp-muted">{negocio.direccion} · {negocio.ciudad}</p>
+
+            {
+              negocio.horarios?.length && (
+                <dl class="corp-horarios">
+                  {negocio.horarios.map((h: any) => (
+                    <div>
+                      <dt>{h.dias}</dt>
+                      <dd>{h.horas}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )
+            }
+
+            <div class="corp-hero__ctas" style="margin-top:1.4rem">
+              {wa && <a class="btn-corp" href={wa} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>}
+              {negocio.telefono && <a class="btn-corp btn-corp--outline" href={`tel:${negocio.telefono.replace(/[^+0-9]/g, '')}`}>Llamar {negocio.telefono}</a>}
+              {negocio.email && <a class="btn-corp btn-corp--outline" href={`mailto:${negocio.email}`}>{negocio.email}</a>}
+              <a class="btn-corp btn-corp--outline" href={mapa.google} target="_blank" rel="noopener noreferrer">Abrir en Google Maps</a>
+            </div>
+          </div>
+
+          {
+            mostrarMapa && (
+              <div class="corp-mapa card-poly">
+                <iframe
+                  src={mapa.embed}
+                  title={`Ubicación de ${negocio.nombre}`}
+                  loading="lazy"
+                  referrerpolicy="no-referrer-when-downgrade"
+                  sandbox="allow-scripts allow-same-origin allow-popups"
+                />
+              </div>
+            )
+          }
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="corp-footer">
+    <div class="contenedor corp-footer__fila">
+      <div>
+        <strong>{negocio.nombre}</strong>
+        <p class="corp-muted">© {anio}{negocio.nit ? ` · NIT ${negocio.nit}` : ''} · {negocio.ciudad}</p>
+      </div>
+      {
+        redes.length > 0 && (
+          <ul class="corp-redes">
+            {redes.map(([r, url]) => (
+              <li><a href={url} target="_blank" rel="noopener noreferrer">{r}</a></li>
+            ))}
+          </ul>
+        )
+      }
+      <p class="corp-legal-link">
+        <a href={baseUrl('privacidad/')}>Política de datos (Ley 1581)</a> · Sitio sin cookies de rastreo
+      </p>
+    </div>
+  </footer>
+
+  {
+    wa && (
+      <a class="wa-corp" href={wa} target="_blank" rel="noopener noreferrer" aria-label="Atención por WhatsApp">
+        WhatsApp directo
+      </a>
+    )
+  }
+
+  <script>
+    import '../scripts/cliente';
+  </script>
+</Layout>

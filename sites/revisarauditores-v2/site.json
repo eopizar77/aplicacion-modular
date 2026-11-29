@@ -1,7 +1,12 @@
 {
   "slug": "revisarauditores-v2",
-  "plantilla": "restaurante",
+  "plantilla": "corporativo",
   "tema": "ejecutivo",
+  "personalizacion": {
+    "varianteHero": "split-ejecutivo",
+    "varianteTarjetas": "minimal-elevado",
+    "escena3dForma": "ondas"
+  },
   "negocio": {
     "nombre": "Revisar Auditores LTDA",
     "eslogan": "Revisoría Fiscal, Auditoría Externa y Consultoría Tributaria en Colombia",

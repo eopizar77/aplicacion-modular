@@ -1,0 +1,24 @@
+{
+  "id": "cobalto",
+  "nombre": "Cobalto Tech",
+  "descripcion": "Oscuro tecnológico y preciso. Ideal para empresas de ingeniería, TI, telecomunicaciones, seguridad, logística y SaaS B2B.",
+  "modo": "oscuro",
+  "colores": {
+    "primario": "#2563EB",
+    "secundario": "#06B6D4",
+    "acento": "#38BDF8",
+    "fondo": "#060B16",
+    "superficie": "#0F172A",
+    "texto": "#F1F5F9",
+    "textoSuave": "#94A3B8"
+  },
+  "tipografia": {
+    "titulos": "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+    "cuerpo": "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+  },
+  "radio": "12px",
+  "escena3d": {
+    "forma": "red-nodos",
+    "intensidad": 1
+  }
+}

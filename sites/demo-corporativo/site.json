@@ -1,0 +1,91 @@
+{
+  "slug": "demo-corporativo",
+  "plantilla": "corporativo",
+  "tema": "cobalto",
+  "personalizacion": {
+    "varianteHero": "split-ejecutivo",
+    "varianteTarjetas": "bento-borde",
+    "escena3dForma": "red-nodos"
+  },
+  "negocio": {
+    "nombre": "Nexo Ingeniería & Cloud S.A.S.",
+    "eslogan": "Infraestructura crítica, ciberseguridad y automatización empresarial en Colombia",
+    "descripcion": "Diseñamos, aseguramos y operamos plataformas tecnológicas de alta disponibilidad, redes industriales y automatización de procesos para medianas y grandes organizaciones.",
+    "categoria": "Ingeniería TI · Ciberseguridad",
+    "ciudad": "Bogotá D.C.",
+    "barrio": "Parque de la 93",
+    "direccion": "Carrera 13 # 93-40, Of. 402",
+    "telefono": "+57 601 742 0000",
+    "whatsapp": "573100000000",
+    "email": "proyectos@nexoingenieria.example",
+    "horarios": [
+      { "dias": "Lunes a viernes", "horas": "08:00 – 18:00" },
+      { "dias": "Mesa de ayuda NOC", "horas": "24/7 para clientes activos" }
+    ],
+    "mapa": { "consulta": "Parque de la 93, Bogotá", "mostrarMapa": true }
+  },
+  "secciones": {
+    "nosotros": {
+      "titulo": "Ingeniería colombiana con estándares internacionales",
+      "texto": "Acompañamos la continuidad operativa de empresas del sector logístico, financiero, salud e industrial con arquitecturas auditables, seguras y eficientes en costos.",
+      "datos": [
+        { "valor": "99.95%", "etiqueta": "SLA operativo garantizado" },
+        { "valor": "120+", "etiqueta": "proyectos desplegados" },
+        { "valor": "< 15m", "etiqueta": "respuesta ante incidentes" }
+      ]
+    },
+    "menu": {
+      "titulo": "Soluciones Corporativas",
+      "subtitulo": "Arquitecturas modulares diseñadas según la criticidad y escala de tu operación.",
+      "categorias": [
+        {
+          "nombre": "Infraestructura y Seguridad",
+          "items": [
+            {
+              "nombre": "Virtualización y Nube Privada (Proxmox / Linux)",
+              "descripcion": "Consolidación de servidores, clústeres de alta disponibilidad, respaldos inmutables y reducción de licenciamiento.",
+              "precio": 0,
+              "destacado": true,
+              "etiquetas": ["Alta disponibilidad", "Backups"]
+            },
+            {
+              "nombre": "Ciberseguridad Defensiva y Auditoría OWASP",
+              "descripcion": "Endurecimiento de servidores, segmentación de redes, pruebas de vulnerabilidad y cumplimiento de privacidad.",
+              "precio": 0,
+              "etiquetas": ["ISO 27001", "OWASP"]
+            },
+            {
+              "nombre": "Automatización e Integración con IA",
+              "descripcion": "Flujos inteligentes para recepción documental, atención omnicanal y analítica de negocio sin exponer datos sensibles.",
+              "precio": 0,
+              "etiquetas": ["n8n", "Agentes IA"]
+            }
+          ]
+        }
+      ]
+    },
+    "pasos": [
+      { "titulo": "Diagnóstico técnico", "descripcion": "Levantamiento de arquitectura actual, cuellos de botella y matriz de riesgos." },
+      { "titulo": "Diseño y prototipo", "descripcion": "Propuesta modular con alcance cerrado, cronograma y retorno de inversión claro." },
+      { "titulo": "Despliegue sin cortes", "descripcion": "Implementación por fases con pruebas de estrés y transferencia documental." },
+      { "titulo": "Monitoreo continuo", "descripcion": "Acompañamiento preventivo, parches de seguridad y soporte especializado." }
+    ],
+    "faqs": [
+      {
+        "pregunta": "¿Realizan acompañamiento presencial en Bogotá y otras ciudades?",
+        "respuesta": "Sí, atendemos de forma presencial en Bogotá y la Sabana, y operamos despliegues remotos o en sitio a nivel nacional."
+      },
+      {
+        "pregunta": "¿Cómo se cotiza un proyecto de infraestructura o modernización?",
+        "respuesta": "Iniciamos con una sesión diagnóstica sin costo de 30 minutos para dimensionar servidores, usuarios y niveles de servicio requeridos."
+      }
+    ]
+  },
+  "seo": {
+    "titulo": "Nexo Ingeniería & Cloud | Infraestructura y Ciberseguridad Bogotá",
+    "descripcion": "Soluciones de nube privada, ciberseguridad y automatización para empresas en Bogotá y Colombia. Solicita diagnóstico técnico."
+  },
+  "legal": {
+    "responsable": "Nexo Ingeniería & Cloud S.A.S."
+  }
+}

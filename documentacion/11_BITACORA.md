@@ -155,6 +155,16 @@ Registro auditable con fecha y hora (`America/Bogota`, UTC-5) de todas las decis
 - **Diagnóstico:** Al ensamblar `https://asisas.com.co` en Portainer, Astro 7 lanzó error en `static-build.js:365 (Object.rename)` porque `fs.promises.rename()` en Linux no puede mover archivos entre el sistema de archivos del contenedor (`/app/templates/restaurante/.astro`) y un volumen Docker montado (`/app/dist-sites`).
 - **Solución aplicada:** En `construirSitio()` de [generator/src/generate.mjs](file:///d:/piza77/proyectos/APLICACION__MODULAR/generator/src/generate.mjs), Astro ahora compila dentro del mismo sistema de archivos (`templates/<id>/.dist-build/<slug>`) y luego copia el resultado terminado hacia `dist-sites/<slug>` con `fsp.cp()`, funcionando entre cualquier volumen Docker o disco físico sin interrupción del sitio publicado.
 
+### `[2026-11-29 15:08:02 - 15:21:00 -05:00]` · Plantilla `corporativo`, Escenas 3D `red-nodos`/`ondas`, Semantic Routing y Extracción Contextual DOM
+- **Paso 1 — Runtime compartido y nueva plantilla `templates/corporativo`:**
+  - Se extrajo la lógica común a [generator/src/site-runtime.mjs](file:///d:/piza77/proyectos/APLICACION__MODULAR/generator/src/site-runtime.mjs) y el motor WebGL de 5 geometrías a [generator/src/three-scenes.js](file:///d:/piza77/proyectos/APLICACION__MODULAR/generator/src/three-scenes.js) (Cero Duplicación).
+  - Se creó el tema [catalog/themes/cobalto.json](file:///d:/piza77/proyectos/APLICACION__MODULAR/catalog/themes/cobalto.json), la plantilla polimórfica `templates/corporativo` (Hero Split Ejecutivo, Bento numerado, Metodología en pasos, Sedes y FAQ con `Schema.org FAQPage`) y el sitio ejemplo [sites/demo-corporativo/site.json](file:///d:/piza77/proyectos/APLICACION__MODULAR/sites/demo-corporativo/site.json).
+- **Paso 2 — Semantic Routing y Context-Grounded DOM Extraction:**
+  - Se actualizaron [studio/src/qdrant.mjs](file:///d:/piza77/proyectos/APLICACION__MODULAR/studio/src/qdrant.mjs) y [studio/src/auditor.mjs](file:///d:/piza77/proyectos/APLICACION__MODULAR/studio/src/auditor.mjs) para extraer párrafos reales adyacentes a cada encabezado, contactos en texto plano, ciudades y cifras reales, clasificando automáticamente entre 7 arquetipos sectoriales.
+- **Paso 3 — Selectores de Variantes Polimórficas en Forja Studio:**
+  - Controles añadidos en [studio/public/index.html](file:///d:/piza77/proyectos/APLICACION__MODULAR/studio/public/index.html) y [studio/public/app.js](file:///d:/piza77/proyectos/APLICACION__MODULAR/studio/public/app.js) para elegir `varianteHero`, `varianteTarjetas` y `escena3dForma`. Documentado en [15_ENRUTAMIENTO_SEMANTICO_Y_UI_POLIMORFICA.md](file:///d:/piza77/proyectos/APLICACION__MODULAR/documentacion/15_ENRUTAMIENTO_SEMANTICO_Y_UI_POLIMORFICA.md).
+
+
 
 
 
